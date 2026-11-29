@@ -146,7 +146,7 @@ Screenshots of the actual application can be added below. Save your screenshots 
 
 ### 1. Login Screen
 
-![Login Screen](image/login.png)
+![Login Screen](OOP/image/login.png)
 
 ### 2. Main Dashboard
 
