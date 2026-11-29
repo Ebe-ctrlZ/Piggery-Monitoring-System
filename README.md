@@ -142,37 +142,43 @@ The application demonstrates the four fundamental principles of OOP.
 
 ## 📸 Application Screenshots
 
-Screenshots of the actual application can be added below. Save your screenshots inside the `images` folder in your GitHub repository.
+The following screenshots show the actual application interface. All images are stored in the `Image` folder.
 
 ### 1. Login Screen
 
-![Login Screen](OOP/image/login.png)
+![Login Screen](OOP/Image/login.png)
 
 ### 2. Main Dashboard
 
-![Dashboard](image/dashboard.png)
+![Dashboard](OOP/Image/dashboard.png)
 
 ### 3. Pig Batch Management
 
-![Pig Batch Management](image/pig_batches.png)
+![Pig Batch Management](OOP/Image/pig_batches.png)
 
 ### 4. Feeds Inventory
 
-![Feeds Inventory](image/feeds_inventory.png)
+![Feeds Inventory](OOP/Image/feeds_inventory.png)
 
-### 5. Expenses Management
+### 5. Feeds Computation
 
-![Expenses Management](image/expenses.png)
+![Feeds Computation](OOP/Image/feeds_computation.png)
 
-### 6. Reports and Analytics
+### 6. Expenses Management
 
-![Reports and Analytics](image/reports_chart.png)
+![Expenses Management](OOP/Image/expenses.png)
 
-### 7. Users and Activity History
+### 7. Reports and Analytics
 
-![Users and Activity History](images/users-history.png)
+![Reports and Analytics](OOP/Image/report_chart.png)
 
-> Replace the sample image paths with your actual screenshot filenames.
+### 8. User Accounts
+
+![User Accounts](OOP/Image/user_account.png)
+
+### 9. Activity History
+
+![Activity History](OOP/Image/activity_history.png)
 
 ---
 
@@ -194,7 +200,7 @@ git clone https://github.com/your-username/piggery-pro.git
 
 **2. Open the project folder**
 
-Open the downloaded folder using Visual Studio Code.
+Open the downloaded `OOP` folder using Visual Studio Code.
 
 **3. Compile the application**
 
@@ -229,21 +235,28 @@ Users can also register their own accounts through the registration interface.
 
 ## 📁 Project Structure
 
+The project directory is organized as follows:
+
 ```text
-Piggery-Pro/
+OOP/
+│
+├── Image/
+│   ├── activity_history.png
+│   ├── dashboard.png
+│   ├── expenses.png
+│   ├── feeds_computation.png
+│   ├── feeds_inventory.png
+│   ├── login.png
+│   ├── pig_batches.png
+│   ├── report_chart.png
+│   └── user_account.png
 │
 ├── PiggeryProApp.java
-├── README.md
 │
-└── images/
-    ├── login.png
-    ├── dashboard.png
-    ├── batch-management.png
-    ├── feeds-inventory.png
-    ├── expenses.png
-    ├── reports.png
-    └── users-history.png
+└── README.md
 ```
+
+**Important:** The image paths in this README use `Image/` with a capital `I`, matching your actual folder name. GitHub file paths are case-sensitive, so keep the capitalization and spelling exactly the same.
 
 ---
 
