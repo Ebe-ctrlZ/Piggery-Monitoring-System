@@ -146,27 +146,27 @@ Screenshots of the actual application can be added below. Save your screenshots 
 
 ### 1. Login Screen
 
-![Login Screen](images/login.png)
+![Login Screen](image/login.png)
 
 ### 2. Main Dashboard
 
-![Dashboard](images/dashboard.png)
+![Dashboard](image/dashboard.png)
 
 ### 3. Pig Batch Management
 
-![Pig Batch Management](images/batch-management.png)
+![Pig Batch Management](image/pig_batches.png)
 
 ### 4. Feeds Inventory
 
-![Feeds Inventory](images/feeds-inventory.png)
+![Feeds Inventory](image/feeds_inventory.png)
 
 ### 5. Expenses Management
 
-![Expenses Management](images/expenses.png)
+![Expenses Management](image/expenses.png)
 
 ### 6. Reports and Analytics
 
-![Reports and Analytics](images/reports.png)
+![Reports and Analytics](image/reports_chart.png)
 
 ### 7. Users and Activity History
 
