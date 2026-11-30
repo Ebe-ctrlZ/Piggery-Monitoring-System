@@ -841,7 +841,7 @@ class AppTheme {
         return new Color(red, green, blue, alpha);
     }
 
-    static JButton createButton(String text, Color bgColor) {
+    static FancyButton createButton(String text, Color bgColor) {
         return new FancyButton(text, bgColor);
     }
 
@@ -1135,6 +1135,9 @@ class FancyButton extends JButton {
     private boolean hovered = false;
     private final Timer hoverTimer;
 
+    private float confirmPulse = 0f;
+    private Timer confirmTimer;
+
     public FancyButton(String text, Color baseColor) {
         super(text);
         this.baseColor = baseColor;
@@ -1175,6 +1178,22 @@ class FancyButton extends JButton {
         });
     }
 
+    public void triggerConfirmPulse() {
+        confirmPulse = 1.0f;
+        if (confirmTimer != null && confirmTimer.isRunning()) {
+            confirmTimer.stop();
+        }
+        confirmTimer = new Timer(20, e -> {
+            confirmPulse -= 0.045f;
+            if (confirmPulse <= 0f) {
+                confirmPulse = 0f;
+                ((Timer) e.getSource()).stop();
+            }
+            repaint();
+        });
+        confirmTimer.start();
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         Color activeBase = (baseColor == AppTheme.LG_ACCENT || baseColor == AppTheme.DK_ACCENT)
@@ -1189,13 +1208,25 @@ class FancyButton extends JButton {
 
         boolean pressed = getModel().isPressed();
         Color fill = AppTheme.blend(activeBase, activeBase.brighter(), hoverProgress * 0.22f);
+        if (confirmPulse > 0.01f) {
+            fill = AppTheme.blend(fill, new Color(134, 239, 172), confirmPulse * 0.55f);
+        }
         if (pressed) {
             fill = activeBase.darker();
         }
 
-        int lift = pressed ? 1 : (int) (-2 * hoverProgress);
-        int y = Math.max(0, 1 + lift);
+        int lift = pressed ? 1 : (int) (-2 * hoverProgress - 2 * confirmPulse);
+        int y = Math.max(1, 1 + lift);
         int h = Math.max(10, getHeight() - 4);
+
+        if (confirmPulse > 0.01f) {
+            int haloAlpha = (int) (130 * confirmPulse);
+            int expand = (int) ((1f - confirmPulse) * 6);
+            g2.setStroke(new BasicStroke(2.2f));
+            g2.setColor(new Color(74, 222, 128, haloAlpha));
+            g2.drawRoundRect(-expand, Math.max(0, y - expand),
+                    getWidth() + expand * 2 - 1, h + expand * 2 - 1, 12, 12);
+        }
 
         if (!pressed) {
             g2.setColor(activeBase.darker().darker());
@@ -1210,6 +1241,589 @@ class FancyButton extends JButton {
 
         g2.dispose();
         super.paintComponent(g);
+    }
+}
+
+class ConfirmPulseOverlay extends JComponent {
+    private String message = "";
+    private float progress = 0f;
+    private Timer animTimer;
+
+    public ConfirmPulseOverlay() {
+        setOpaque(false);
+    }
+
+    public void showConfirmation(String msg) {
+        this.message = msg;
+        this.progress = 1.0f;
+        setVisible(true);
+        if (animTimer != null && animTimer.isRunning()) {
+            animTimer.stop();
+        }
+        animTimer = new Timer(24, e -> {
+            progress -= 0.032f;
+            if (progress <= 0f) {
+                progress = 0f;
+                ((Timer) e.getSource()).stop();
+                setVisible(false);
+            }
+            repaint();
+        });
+        animTimer.start();
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        if (progress <= 0.01f || message.isEmpty()) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        float alphaFactor = Math.min(1f, progress * 1.4f);
+        int alpha = (int) (235 * alphaFactor);
+        int floatY = (int) ((1f - progress) * 18);
+
+        g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+        FontMetrics fm = g2.getFontMetrics();
+        int textW = fm.stringWidth(message);
+        int pillW = textW + 44;
+        int pillH = 34;
+        int px = Math.max(16, (getWidth() - pillW) / 2);
+        int py = Math.max(16, getHeight() - pillH - 28 - floatY);
+
+        g2.setColor(new Color(0, 0, 0, (int) (55 * alphaFactor)));
+        g2.fillRoundRect(px + 2, py + 4, pillW, pillH, pillH, pillH);
+
+        g2.setColor(new Color(22, 163, 74, alpha));
+        g2.fillRoundRect(px, py, pillW, pillH, pillH, pillH);
+
+        g2.setColor(new Color(187, 247, 208, alpha));
+        g2.drawRoundRect(px, py, pillW, pillH, pillH, pillH);
+
+        int cx = px + 18;
+        int cy = py + pillH / 2;
+        g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setColor(new Color(255, 255, 255, alpha));
+        g2.drawLine(cx - 5, cy, cx - 1, cy + 4);
+        g2.drawLine(cx - 1, cy + 4, cx + 6, cy - 4);
+
+        g2.drawString(message, px + 32, py + (pillH + fm.getAscent()) / 2 - 2);
+
+        g2.dispose();
+    }
+}
+
+class DancingPigOverlay extends JComponent {
+    private String titleText = "New Record Added!";
+    private String subtitleText = "";
+    private float progress = 0f;
+    private double dancePhase = 0.0;
+    private Timer animTimer;
+
+    public DancingPigOverlay() {
+        setOpaque(false);
+    }
+
+    public void dance(String title, String subtitle) {
+        this.titleText = (title == null || title.isEmpty()) ? "New Record Added!" : title;
+        this.subtitleText = (subtitle == null) ? "" : subtitle;
+        this.progress = 1.0f;
+        this.dancePhase = 0.0;
+        setVisible(true);
+
+        if (animTimer != null && animTimer.isRunning()) {
+            animTimer.stop();
+        }
+
+        animTimer = new Timer(16, e -> {
+            dancePhase += 0.24;
+            progress -= 0.0068f;
+            if (progress <= 0f) {
+                progress = 0f;
+                ((Timer) e.getSource()).stop();
+                setVisible(false);
+            }
+            repaint();
+        });
+        animTimer.start();
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        if (progress <= 0.01f) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        int w = getWidth();
+        int h = getHeight();
+
+        float envelope;
+        if (progress > 0.85f) {
+            envelope = (1.0f - progress) / 0.15f;
+        } else if (progress < 0.25f) {
+            envelope = progress / 0.25f;
+        } else {
+            envelope = 1.0f;
+        }
+        envelope = Math.max(0f, Math.min(1f, envelope));
+
+        int cardW = 280;
+        int cardH = 230;
+        int cx = (w - cardW) / 2;
+        int cy = (h - cardH) / 2;
+
+        g2.setColor(new Color(0, 0, 0, (int) (75 * envelope)));
+        g2.fillRoundRect(cx + 3, cy + 6, cardW, cardH, 20, 20);
+
+        g2.setColor(AppTheme.blend(AppTheme.getCardBg(), AppTheme.getAccentSoft(), 0.35f));
+        g2.fillRoundRect(cx, cy, cardW, cardH, 20, 20);
+
+        g2.setStroke(new BasicStroke(2.0f));
+        g2.setColor(new Color(AppTheme.getAccent().getRed(), AppTheme.getAccent().getGreen(),
+                AppTheme.getAccent().getBlue(), (int) (230 * envelope)));
+        g2.drawRoundRect(cx, cy, cardW, cardH, 20, 20);
+
+        double bounce = Math.abs(Math.sin(dancePhase)) * 18.0;
+        double swayX = Math.sin(dancePhase * 0.5) * 20.0;
+        double tilt = Math.sin(dancePhase) * 0.16;
+
+        int pigCenterX = cx + cardW / 2 + (int) Math.round(swayX);
+        int pigCenterY = cy + 108 - (int) Math.round(bounce);
+
+        int shadowW = (int) (68 - bounce * 0.7);
+        g2.setColor(new Color(0, 0, 0, (int) (35 * envelope)));
+        g2.fillOval(cx + cardW / 2 - shadowW / 2, cy + 148, shadowW, 12);
+
+        Graphics2D pigG = (Graphics2D) g2.create();
+        pigG.translate(pigCenterX, pigCenterY);
+        pigG.rotate(tilt);
+
+        Color pigPink = new Color(249, 168, 212, (int) (255 * envelope));
+        Color pigDarkPink = new Color(219, 39, 119, (int) (255 * envelope));
+        Color snoutPink = new Color(244, 114, 182, (int) (255 * envelope));
+        Color outline = new Color(131, 24, 67, (int) (240 * envelope));
+
+        double leftArmAngle = Math.sin(dancePhase * 2.0) * 0.65 - 0.4;
+        double rightArmAngle = -Math.sin(dancePhase * 2.0) * 0.65 + 0.4;
+
+        Graphics2D armL = (Graphics2D) pigG.create();
+        armL.translate(-26, -4);
+        armL.rotate(leftArmAngle);
+        armL.setColor(pigPink);
+        armL.fillRoundRect(-14, -5, 16, 10, 8, 8);
+        armL.setColor(outline);
+        armL.setStroke(new BasicStroke(1.6f));
+        armL.drawRoundRect(-14, -5, 16, 10, 8, 8);
+        armL.dispose();
+
+        Graphics2D armR = (Graphics2D) pigG.create();
+        armR.translate(26, -4);
+        armR.rotate(rightArmAngle);
+        armR.setColor(pigPink);
+        armR.fillRoundRect(-2, -5, 16, 10, 8, 8);
+        armR.setColor(outline);
+        armR.setStroke(new BasicStroke(1.6f));
+        armR.drawRoundRect(-2, -5, 16, 10, 8, 8);
+        armR.dispose();
+
+        int leftLegLift = (int) Math.max(0, Math.sin(dancePhase * 2.0) * 10);
+        int rightLegLift = (int) Math.max(0, -Math.sin(dancePhase * 2.0) * 10);
+
+        pigG.setColor(pigPink);
+        pigG.fillRoundRect(-18, 18 - leftLegLift, 11, 16, 6, 6);
+        pigG.fillRoundRect(7, 18 - rightLegLift, 11, 16, 6, 6);
+
+        pigG.setColor(outline);
+        pigG.setStroke(new BasicStroke(1.6f));
+        pigG.drawRoundRect(-18, 18 - leftLegLift, 11, 16, 6, 6);
+        pigG.drawRoundRect(7, 18 - rightLegLift, 11, 16, 6, 6);
+
+        pigG.setColor(pigPink);
+        pigG.fillOval(-28, -22, 56, 46);
+        pigG.setColor(outline);
+        pigG.setStroke(new BasicStroke(2.0f));
+        pigG.drawOval(-28, -22, 56, 46);
+
+        pigG.setColor(pigDarkPink);
+        pigG.fillOval(-25, -34, 15, 18);
+        pigG.fillOval(10, -34, 15, 18);
+        pigG.setColor(outline);
+        pigG.drawOval(-25, -34, 15, 18);
+        pigG.drawOval(10, -34, 15, 18);
+
+        pigG.setColor(outline);
+        pigG.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        pigG.drawArc(-14, -10, 8, 8, 0, 180);
+        pigG.drawArc(6, -10, 8, 8, 0, 180);
+
+        pigG.setColor(snoutPink);
+        pigG.fillRoundRect(-10, -2, 20, 14, 8, 8);
+        pigG.setColor(outline);
+        pigG.setStroke(new BasicStroke(1.6f));
+        pigG.drawRoundRect(-10, -2, 20, 14, 8, 8);
+        pigG.fillOval(-5, 3, 3, 4);
+        pigG.fillOval(2, 3, 3, 4);
+
+        pigG.drawArc(-7, 8, 14, 8, 180, 180);
+
+        pigG.dispose();
+
+        g2.setFont(new Font("SansSerif", Font.BOLD, 16));
+        g2.setColor(new Color(AppTheme.getAccent().getRed(), AppTheme.getAccent().getGreen(),
+                AppTheme.getAccent().getBlue(), (int) (220 * envelope)));
+        int note1Y = cy + 68 - (int) ((dancePhase * 8) % 24);
+        int note2Y = cy + 62 - (int) (((dancePhase + 2.0) * 8) % 24);
+        g2.drawString("♪", cx + 38, note1Y);
+        g2.drawString("♫", cx + cardW - 54, note2Y);
+
+        g2.setFont(new Font("SansSerif", Font.BOLD, 14));
+        g2.setColor(new Color(AppTheme.getTextPrimary().getRed(), AppTheme.getTextPrimary().getGreen(),
+                AppTheme.getTextPrimary().getBlue(), (int) (255 * envelope)));
+        FontMetrics fmTitle = g2.getFontMetrics();
+        g2.drawString(titleText, cx + (cardW - fmTitle.stringWidth(titleText)) / 2, cy + 184);
+
+        if (!subtitleText.isEmpty()) {
+            g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
+            g2.setColor(new Color(AppTheme.getTextMuted().getRed(), AppTheme.getTextMuted().getGreen(),
+                    AppTheme.getTextMuted().getBlue(), (int) (245 * envelope)));
+            FontMetrics fmSub = g2.getFontMetrics();
+            String clipped = subtitleText.length() > 36 ? subtitleText.substring(0, 33) + "..." : subtitleText;
+            g2.drawString(clipped, cx + (cardW - fmSub.stringWidth(clipped)) / 2, cy + 206);
+        }
+
+        g2.dispose();
+    }
+}
+
+// ============================================================================
+// RUNNING PIG LOGIN / SIGNUP TRANSITION OVERLAY
+// ============================================================================
+
+class RunningPigLoginOverlay extends JComponent {
+    private String modeBadge = "SIGNING IN";
+    private String headline = "";
+    private String subline = "";
+    private float progress = 0f;     // 1.0 -> 0.0 over animation
+    private double runPhase = 0.0;
+    private Timer animTimer;
+    private Runnable onComplete;
+
+    public RunningPigLoginOverlay() {
+        setOpaque(false);
+    }
+
+    public void playLoginAnimation(String userName, String role, Runnable afterFinish) {
+        startRun("RUNNING INTO PIGGERY PRO",
+                "Welcome back, " + (userName != null ? userName : "Operator"),
+                role != null ? role : "Farm Workspace",
+                afterFinish);
+    }
+
+    public void playSignupAnimation(String userName, String username, Runnable afterFinish) {
+        String handle = (username != null && !username.isEmpty()) ? " (@" + username + ")" : "";
+        startRun("NEW HOG RAISER REGISTERED",
+                "Welcome, " + (userName != null ? userName : "Hog Raiser") + handle,
+                "Preparing your farm workspace...",
+                afterFinish);
+    }
+
+    private void startRun(String badge, String head, String sub, Runnable afterFinish) {
+        this.modeBadge = badge;
+        this.headline = head;
+        this.subline = sub;
+        this.progress = 1.0f;
+        this.runPhase = 0.0;
+        this.onComplete = afterFinish;
+        setVisible(true);
+
+        if (animTimer != null && animTimer.isRunning()) {
+            animTimer.stop();
+        }
+        animTimer = new Timer(16, e -> {
+            runPhase += 0.36;
+            progress -= 0.017f;
+            if (progress <= 0f) {
+                progress = 0f;
+                ((Timer) e.getSource()).stop();
+                setVisible(false);
+                if (onComplete != null) {
+                    Runnable cb = onComplete;
+                    onComplete = null;
+                    cb.run();
+                }
+            }
+            repaint();
+        });
+        animTimer.start();
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        if (progress <= 0.01f) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        int w = getWidth();
+        int h = getHeight();
+
+        // Smooth fade out near the very end
+        float fade = progress < 0.22f ? (progress / 0.22f) : 1.0f;
+        fade = Math.max(0f, Math.min(1f, fade));
+
+        g2.setColor(new Color(8, 22, 14, (int) (220 * fade)));
+        g2.fillRect(0, 0, w, h);
+
+        int trackW = Math.min(480, Math.max(320, w - 80));
+        int trackH = 195;
+        int tx = (w - trackW) / 2;
+        int ty = (h - trackH) / 2;
+
+        g2.setColor(new Color(18, 42, 28, (int) (245 * fade)));
+        g2.fillRoundRect(tx, ty, trackW, trackH, 20, 20);
+
+        g2.setStroke(new BasicStroke(1.6f));
+        g2.setColor(new Color(74, 222, 128, (int) (220 * fade)));
+        g2.drawRoundRect(tx, ty, trackW, trackH, 20, 20);
+
+        // Ground & scrolling grass/dash markers
+        int groundY = ty + 132;
+        g2.setColor(new Color(34, 197, 94, (int) (150 * fade)));
+        g2.setStroke(new BasicStroke(2.2f));
+        g2.drawLine(tx + 18, groundY, tx + trackW - 18, groundY);
+
+        int dashSpacing = 44;
+        int dashShift = (int) ((runPhase * 14) % dashSpacing);
+        g2.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setColor(new Color(134, 239, 172, (int) (130 * fade)));
+        for (int dx = tx + trackW - 24 - dashShift; dx > tx + 24; dx -= dashSpacing) {
+            g2.drawLine(dx, groundY + 7, dx - 14, groundY + 7);
+        }
+
+        // Pig travels left-to-right across the track as progress goes 1.0 -> 0.0
+        float travelT = 1.0f - progress;
+        int startX = tx + 56;
+        int endX = tx + trackW - 56;
+        int pigX = startX + Math.round((endX - startX) * travelT);
+        int gallopLift = (int) Math.abs(Math.sin(runPhase)) * 9;
+        int pigY = groundY - 24 - gallopLift;
+
+        // Dust puffs trailing behind the running pig
+        for (int p = 0; p < 3; p++) {
+            float puffAge = ((float) (runPhase * 0.12) + p * 0.33f) % 1.0f;
+            int puffX = pigX - 28 - (int) (puffAge * 34);
+            int puffY = groundY - 4 - (int) (puffAge * 14);
+            int puffR = Math.max(3, (int) ((1.0f - puffAge) * 10));
+            int puffAlpha = (int) ((1.0f - puffAge) * 140 * fade);
+            g2.setColor(new Color(220, 252, 231, puffAlpha));
+            g2.fillOval(puffX - puffR / 2, puffY - puffR / 2, puffR, puffR);
+        }
+
+        // Draw running pig facing right
+        Graphics2D pg = (Graphics2D) g2.create();
+        pg.translate(pigX, pigY);
+        pg.rotate(Math.sin(runPhase) * 0.08);
+
+        Color bodyPink = new Color(249, 168, 212, (int) (255 * fade));
+        Color earPink = new Color(219, 39, 119, (int) (255 * fade));
+        Color snoutPink = new Color(244, 114, 182, (int) (255 * fade));
+        Color strokeCol = new Color(131, 24, 67, (int) (245 * fade));
+
+        // 4 pumping legs
+        double legSwing1 = Math.sin(runPhase) * 11;
+        double legSwing2 = Math.sin(runPhase + Math.PI) * 11;
+        pg.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+        // Back legs
+        pg.setColor(bodyPink);
+        pg.fillRoundRect(-18 + (int) legSwing2, 10, 8, 14, 5, 5);
+        pg.setColor(strokeCol);
+        pg.drawRoundRect(-18 + (int) legSwing2, 10, 8, 14, 5, 5);
+
+        // Front legs
+        pg.setColor(bodyPink);
+        pg.fillRoundRect(10 + (int) legSwing1, 10, 8, 14, 5, 5);
+        pg.setColor(strokeCol);
+        pg.drawRoundRect(10 + (int) legSwing1, 10, 8, 14, 5, 5);
+
+        // Curly tail on left
+        pg.setColor(strokeCol);
+        pg.drawArc(-33, -8, 10, 10, -40, 240);
+
+        // Torso
+        pg.setColor(bodyPink);
+        pg.fillOval(-24, -14, 48, 30);
+        pg.setColor(strokeCol);
+        pg.drawOval(-24, -14, 48, 30);
+
+        // Head on right
+        pg.setColor(bodyPink);
+        pg.fillOval(10, -20, 26, 24);
+        pg.setColor(strokeCol);
+        pg.drawOval(10, -20, 26, 24);
+
+        // Floppy ear
+        pg.setColor(earPink);
+        pg.fillOval(14, -27, 10, 12);
+        pg.setColor(strokeCol);
+        pg.drawOval(14, -27, 10, 12);
+
+        // Snout & nostrils
+        pg.setColor(snoutPink);
+        pg.fillRoundRect(31, -12, 10, 11, 5, 5);
+        pg.setColor(strokeCol);
+        pg.drawRoundRect(31, -12, 10, 11, 5, 5);
+        pg.fillOval(34, -8, 2, 3);
+        pg.fillOval(38, -8, 2, 3);
+
+        // Eye
+        pg.fillOval(24, -13, 4, 4);
+
+        pg.dispose();
+
+        // Text captions inside card
+        g2.setColor(new Color(74, 222, 128, (int) (255 * fade)));
+        g2.setFont(new Font("SansSerif", Font.BOLD, 11));
+        g2.drawString(modeBadge, tx + 20, ty + 24);
+
+        g2.setColor(new Color(240, 253, 244, (int) (255 * fade)));
+        g2.setFont(new Font("SansSerif", Font.BOLD, 16));
+        String clippedHead = headline.length() > 42 ? headline.substring(0, 39) + "..." : headline;
+        g2.drawString(clippedHead, tx + 20, ty + 46);
+
+        g2.setColor(new Color(167, 243, 208, (int) (235 * fade)));
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        g2.drawString(subline, tx + 20, ty + 66);
+
+        // Bottom progress bar
+        int barX = tx + 20;
+        int barY = ty + trackH - 22;
+        int barW = trackW - 40;
+        g2.setColor(new Color(255, 255, 255, (int) (45 * fade)));
+        g2.fillRoundRect(barX, barY, barW, 6, 6, 6);
+        g2.setColor(new Color(74, 222, 128, (int) (245 * fade)));
+        g2.fillRoundRect(barX, barY, (int) (barW * travelT), 6, 6, 6);
+
+        g2.dispose();
+    }
+}
+
+// ============================================================================
+// BUILDING BLOCK THEME TRANSITION OVERLAY (LIGHT GREEN <-> DARK MODE)
+// ============================================================================
+
+class BuildingBlockThemeOverlay extends JComponent {
+    private static final int COLS = 10;
+    private static final int ROWS = 6;
+
+    private float progress = 0f; // 1.0 (blocks snapping in) -> 0.0 (blocks clearing out)
+    private boolean toDark = false;
+    private Timer animTimer;
+
+    public BuildingBlockThemeOverlay() {
+        setOpaque(false);
+    }
+
+    public void playThemeSwitch(boolean switchingToDark) {
+        this.toDark = switchingToDark;
+        this.progress = 1.0f;
+        setVisible(true);
+
+        if (animTimer != null && animTimer.isRunning()) {
+            animTimer.stop();
+        }
+        animTimer = new Timer(18, e -> {
+            progress -= 0.042f;
+            if (progress <= 0f) {
+                progress = 0f;
+                ((Timer) e.getSource()).stop();
+                setVisible(false);
+            }
+            repaint();
+        });
+        animTimer.start();
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        if (progress <= 0.01f) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        int w = getWidth();
+        int h = getHeight();
+        double cellW = (double) w / COLS;
+        double cellH = (double) h / ROWS;
+
+        Color blockFill = toDark ? new Color(16, 36, 26) : new Color(220, 252, 231);
+        Color blockBevel = toDark ? new Color(74, 222, 128) : new Color(22, 163, 74);
+
+        // Progress runs from 1.0 down to 0.0; waveFactor peaks around 0.65 so blocks build & unbuild smoothly
+        double envelope = Math.sin(progress * Math.PI);
+
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                double stagger = ((c + r) / (double) (COLS + ROWS)) * 0.45;
+                double local = Math.max(0.0, Math.min(1.0, (envelope * 1.35) - stagger));
+                if (local <= 0.02) {
+                    continue;
+                }
+
+                // Blocks drop from above and scale into grid cells
+                double dropOffset = (1.0 - local) * -cellH * 1.4;
+                double scale = 0.35 + 0.65 * local;
+
+                int bw = Math.max(4, (int) Math.round((cellW - 6) * scale));
+                int bh = Math.max(4, (int) Math.round((cellH - 6) * scale));
+                int bx = (int) Math.round(c * cellW + (cellW - bw) / 2.0);
+                int by = (int) Math.round(r * cellH + (cellH - bh) / 2.0 + dropOffset);
+
+                int alpha = (int) (Math.min(1.0, local * 1.2) * 195);
+
+                // 3D bottom lip
+                g2.setColor(new Color(0, 0, 0, (int) (alpha * 0.45)));
+                g2.fillRoundRect(bx, by + 3, bw, bh, 8, 8);
+
+                // Main building block face
+                g2.setColor(new Color(blockFill.getRed(), blockFill.getGreen(), blockFill.getBlue(), alpha));
+                g2.fillRoundRect(bx, by, bw, bh, 8, 8);
+
+                // Stud / border highlight
+                g2.setStroke(new BasicStroke(1.3f));
+                g2.setColor(new Color(blockBevel.getRed(), blockBevel.getGreen(), blockBevel.getBlue(), (int) (alpha * 0.75)));
+                g2.drawRoundRect(bx, by, bw, bh, 8, 8);
+            }
+        }
+
+        String label = toDark ? "🧱  Building Dark Mode..." : "🧱  Building Light Green...";
+        g2.setFont(new Font("SansSerif", Font.BOLD, 13));
+        FontMetrics fm = g2.getFontMetrics();
+        int pillW = fm.stringWidth(label) + 36;
+        int pillH = 34;
+        int px = (w - pillW) / 2;
+        int py = 24;
+        int pillAlpha = (int) (Math.min(1.0, envelope * 1.4) * 240);
+
+        g2.setColor(new Color(AppTheme.getCardBg().getRed(), AppTheme.getCardBg().getGreen(),
+                AppTheme.getCardBg().getBlue(), pillAlpha));
+        g2.fillRoundRect(px, py, pillW, pillH, pillH, pillH);
+
+        g2.setStroke(new BasicStroke(1.5f));
+        g2.setColor(new Color(AppTheme.getAccent().getRed(), AppTheme.getAccent().getGreen(),
+                AppTheme.getAccent().getBlue(), pillAlpha));
+        g2.drawRoundRect(px, py, pillW, pillH, pillH, pillH);
+
+        g2.setColor(new Color(AppTheme.getTextPrimary().getRed(), AppTheme.getTextPrimary().getGreen(),
+                AppTheme.getTextPrimary().getBlue(), (int) (Math.min(1.0, envelope * 1.4) * 255)));
+        g2.drawString(label, px + (pillW - fm.stringWidth(label)) / 2, py + (pillH + fm.getAscent()) / 2 - 2);
+
+        g2.dispose();
     }
 }
 
@@ -2058,6 +2672,12 @@ class PiggeryGuiFrame extends JFrame {
     private int failedLoginAttempts = 0;
 
     // Root & Navigation
+    private JLayeredPane layeredRoot;
+    private RunningPigLoginOverlay runningPigLoginOverlay;
+    private BuildingBlockThemeOverlay buildingBlockThemeOverlay;
+    private ConfirmPulseOverlay confirmPulseOverlay;
+    private DancingPigOverlay dancingPigOverlay;
+
     private CardLayout rootShellLayout;
     private JPanel rootShell;
     private JPanel authPortalPanel;
@@ -2114,8 +2734,8 @@ class PiggeryGuiFrame extends JFrame {
 
     // Batches / Pig Management form components
     private Batch editingBatch = null;
-    private JButton btnSaveBatch;
-    private JButton btnClearBatchForm;
+    private FancyButton btnSaveBatch;
+    private FancyButton btnClearBatchForm;
     private JLabel lblBatchFormFeedback;
     private JLabel lblBatchLivePreview;
     private PremiumTextField txtBatchName;
@@ -2130,6 +2750,7 @@ class PiggeryGuiFrame extends JFrame {
     private TableRowSorter<DefaultTableModel> batchSorter;
 
     // Feeds form components
+    private FancyButton btnAddFeed;
     private JLabel lblFeedFormFeedback;
     private JLabel lblFeedLiveSubtotal;
     private JPanel subtotalPillPanel;
@@ -2199,13 +2820,26 @@ class PiggeryGuiFrame extends JFrame {
         applyThemeToAllComponents();
 
         if (activeRaiser != null) {
-            enterMainApplication(PAGE_DASHBOARD);
+            enterMainApplication(PAGE_DASHBOARD, false, false);
         } else {
             showAuthScreen(AUTH_LOGIN);
         }
     }
 
     private void initComponents() {
+        layeredRoot = new JLayeredPane() {
+            @Override
+            public void doLayout() {
+                int w = getWidth();
+                int h = getHeight();
+                if (rootShell != null) rootShell.setBounds(0, 0, w, h);
+                if (confirmPulseOverlay != null) confirmPulseOverlay.setBounds(0, 0, w, h);
+                if (dancingPigOverlay != null) dancingPigOverlay.setBounds(0, 0, w, h);
+                if (buildingBlockThemeOverlay != null) buildingBlockThemeOverlay.setBounds(0, 0, w, h);
+                if (runningPigLoginOverlay != null) runningPigLoginOverlay.setBounds(0, 0, w, h);
+            }
+        };
+
         rootShellLayout = new CardLayout();
         rootShell = new JPanel(rootShellLayout);
         themedPanels.add(rootShell);
@@ -2216,14 +2850,57 @@ class PiggeryGuiFrame extends JFrame {
         rootShell.add(authPortalPanel, SHELL_AUTH);
         rootShell.add(mainShellPanel, SHELL_APP);
 
-        add(rootShell);
+        confirmPulseOverlay = new ConfirmPulseOverlay();
+        confirmPulseOverlay.setVisible(false);
+
+        dancingPigOverlay = new DancingPigOverlay();
+        dancingPigOverlay.setVisible(false);
+
+        buildingBlockThemeOverlay = new BuildingBlockThemeOverlay();
+        buildingBlockThemeOverlay.setVisible(false);
+
+        runningPigLoginOverlay = new RunningPigLoginOverlay();
+        runningPigLoginOverlay.setVisible(false);
+
+        layeredRoot.add(rootShell, JLayeredPane.DEFAULT_LAYER);
+        layeredRoot.add(confirmPulseOverlay, JLayeredPane.PALETTE_LAYER);
+        layeredRoot.add(dancingPigOverlay, JLayeredPane.MODAL_LAYER);
+        layeredRoot.add(buildingBlockThemeOverlay, JLayeredPane.MODAL_LAYER);
+        layeredRoot.add(runningPigLoginOverlay, JLayeredPane.POPUP_LAYER);
+
+        setContentPane(layeredRoot);
+    }
+
+    private void triggerConfirmAnimation(String message, FancyButton sourceBtn) {
+        if (sourceBtn != null) {
+            sourceBtn.triggerConfirmPulse();
+        }
+        if (confirmPulseOverlay != null) {
+            confirmPulseOverlay.showConfirmation(message);
+        }
+    }
+
+    private void triggerDancingPig(String title, String subtitle) {
+        if (dancingPigOverlay != null) {
+            dancingPigOverlay.dance(title, subtitle);
+        }
     }
 
     private void toggleTheme() {
         AppTheme.darkMode = !AppTheme.darkMode;
         applyThemeToAllComponents();
         refreshAllViews();
+        if (pageCards != null && SHELL_APP.equals(currentShell())) {
+            pageCards.triggerTransition();
+        }
+        if (buildingBlockThemeOverlay != null) {
+            buildingBlockThemeOverlay.playThemeSwitch(AppTheme.darkMode);
+        }
         repaint();
+    }
+
+    private String currentShell() {
+        return mainShellPanel != null && mainShellPanel.isVisible() ? SHELL_APP : SHELL_AUTH;
     }
 
     private void applyThemeToAllComponents() {
@@ -2385,10 +3062,10 @@ class PiggeryGuiFrame extends JFrame {
         featureList.setOpaque(false);
         featureList.setAlignmentX(Component.LEFT_ALIGNMENT);
         String[] features = {
-                "• Compact 3D form cards with smooth entrance & focus motion",
-                "• Per-batch pig stock, financer & feed stage tracking",
+                "• Running pig login & signup transition into workspace",
+                "• Building block animation on Light Green / Dark Mode switch",
                 "• Live subtotal preview & automated cost-per-pig reports",
-                "• Instant Light Green / Dark Mode switching & CSV export"
+                "• Per-batch pig stock, financer & feed stage tracking"
         };
         for (String f : features) {
             JLabel fl = new JLabel(f);
@@ -2601,8 +3278,7 @@ class PiggeryGuiFrame extends JFrame {
             lblLoginStatusBanner.setText(" ");
             activeRaiser = logged;
             txtLoginPass.setText("");
-            enterMainApplication(PAGE_DASHBOARD);
-            showToast("Signed in as " + activeRaiser.getName(), false);
+            enterMainApplication(PAGE_DASHBOARD, true, false);
         } catch (InvalidInputException ex) {
             failedLoginAttempts++;
             txtLoginUser.setInvalid(true);
@@ -2627,8 +3303,7 @@ class PiggeryGuiFrame extends JFrame {
             txtSignupName.setText("");
             txtSignupUser.setText("");
             txtSignupPass.setText("");
-            enterMainApplication(PAGE_DASHBOARD);
-            showToast("Account created for " + activeRaiser.getName(), false);
+            enterMainApplication(PAGE_DASHBOARD, true, true);
         } catch (InvalidInputException ex) {
             txtSignupName.setInvalid(true);
             txtSignupUser.setInvalid(true);
@@ -2638,11 +3313,27 @@ class PiggeryGuiFrame extends JFrame {
         }
     }
 
-    private void enterMainApplication(String startPage) {
+    private void enterMainApplication(String startPage, boolean playRunTransition, boolean isSignup) {
         rootShellLayout.show(rootShell, SHELL_APP);
         refreshUserHeader();
         refreshAllViews();
         navigateTo(startPage);
+
+        if (playRunTransition && activeRaiser != null && runningPigLoginOverlay != null) {
+            if (isSignup) {
+                runningPigLoginOverlay.playSignupAnimation(
+                        activeRaiser.getName(),
+                        activeRaiser.getUsername(),
+                        () -> showToast("Account created: " + activeRaiser.getName(), false)
+                );
+            } else {
+                runningPigLoginOverlay.playLoginAnimation(
+                        activeRaiser.getName(),
+                        activeRaiser.getRole(),
+                        () -> showToast("Signed in as " + activeRaiser.getName(), false)
+                );
+            }
+        }
     }
 
     private void logoutToAuth() {
@@ -3184,6 +3875,8 @@ class PiggeryGuiFrame extends JFrame {
             } else {
                 Batch created = service.addBatch(activeRaiser, name, count, price, financer, status);
                 showToast("Added batch: " + created.getBatchName(), false);
+                triggerConfirmAnimation("Added Batch: " + created.getBatchName(), btnSaveBatch);
+                triggerDancingPig("New Batch Added!", created.getBatchName() + " (" + created.getPigCount() + " pigs)");
             }
             clearBatchForm();
             refreshAllViews();
@@ -3351,7 +4044,7 @@ class PiggeryGuiFrame extends JFrame {
         JButton btnClearFeed = AppTheme.createButton("Clear Form", AppTheme.BTN_NEUTRAL);
         btnClearFeed.addActionListener(e -> clearFeedForm());
 
-        JButton btnAddFeed = AppTheme.createButton("+ Add Feed Record", AppTheme.getAccent());
+        btnAddFeed = AppTheme.createButton("+ Add Feed Record", AppTheme.getAccent());
         btnAddFeed.addActionListener(e -> saveFeedRecord());
 
         feedActions.add(btnClearFeed);
@@ -3481,6 +4174,8 @@ class PiggeryGuiFrame extends JFrame {
             clearFeedForm();
             refreshAllViews();
             showToast("Added " + added.getFeeds() + " to " + added.getBatchName(), false);
+            triggerConfirmAnimation("Added Feed: " + added.getFeeds() + " (" + added.getQuantity() + "u)", btnAddFeed);
+            triggerDancingPig("New Feeds Added!", added.getFeeds() + " • " + added.getQuantity() + " units");
         } catch (InvalidInputException ex) {
             txtFeedName.setInvalid(true);
             txtFeedPrice.setInvalid(true);
