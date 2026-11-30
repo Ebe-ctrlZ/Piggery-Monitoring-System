@@ -293,9 +293,9 @@ This project was developed as an academic application of Java programming and Ob
 | Member | GitHub Account |
 |---|---|
 | Malabanan, Richmond | `@github-username` |
-| Marquez, Kym Azenith B. | `@github-username` |
-| Pagkalinawan, Kerix | `@github-username` |
-| Roculan, Ebenezer | `@github-username` |
+| Marquez, Kym Azenith B. | `@kymm1589` |
+| Pagkalinawan, Kerix | `@buankerix401-cmd` |
+| Roculan, Ebenezer | `@Ebe-ctrlZ` |
 
 ---
 
