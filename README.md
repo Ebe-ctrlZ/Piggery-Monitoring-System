@@ -12,9 +12,11 @@ Built using **Java Swing**, Piggery Pro features a graphical user interface with
 
 The application provides a centralized platform for organizing pig batches, recording feeds inventory, monitoring farm expenses, calculating production costs, and generating farm reports.
 
-It also includes user registration, authentication, activity history, batch computation, and CSV report export.
+It also includes account registration, user authentication, activity history, batch computation, and CSV report export.
 
-The system aims to simplify common piggery management activities through an organized, user-friendly desktop application.
+The system demonstrates the practical application of Java programming, OOP principles, exception handling, Java Collections, and graphical user interface development.
+
+---
 
 ## ⚠️ 2. Problem Being Addressed
 
@@ -30,6 +32,8 @@ When these activities are handled manually, several problems may occur:
 - Difficulty identifying feeds inventory with low stock.
 
 Piggery Pro addresses these problems by providing a computerized system that organizes farm information and automates basic calculations and reporting.
+
+---
 
 ## 🎯 3. Project Objectives
 
@@ -47,7 +51,9 @@ To develop a Java-based Farm and Feeds Management System that helps hog raisers 
 6. To automate the computation of pig costs, feeds expenses, and overall batch expenses.
 7. To monitor and summarize farm expenses.
 8. To generate farm and financial reports.
-9. To demonstrate the practical implementation of Object-Oriented Programming concepts in Java.
+9. To demonstrate the practical implementation of Object-Oriented Programming and Exception Handling in Java.
+
+---
 
 ## 👥 4. Target Users
 
@@ -57,6 +63,8 @@ The application is primarily designed for:
 - **Farm Owners** – Individuals monitoring farm expenses, inventory, and overall operations.
 - **Farm Administrators** – Users responsible for managing records and monitoring farm information.
 - **Small-Scale Piggery Businesses** – Businesses that need a simple computerized system for organizing farm records.
+
+---
 
 ## ✨ 5. Main Features
 
@@ -133,6 +141,8 @@ The application is primarily designed for:
 - Record account-related activities.
 - View activity history associated with the account.
 
+---
+
 ## 🛠️ 6. Technologies Used
 
 | Technology | Purpose |
@@ -145,8 +155,11 @@ The application is primarily designed for:
 | Java Time API | Handles dates using `LocalDate` and `DateTimeFormatter` |
 | File I/O | Exports reports into CSV files |
 | Exception Handling | Handles invalid inputs and application errors |
+| Java Event Handling | Handles user interactions and interface events |
 
-## 🧠 7. Object-Oriented Programming (OOP) Concepts Demonstrated
+---
+
+## 🧠 7. Object-Oriented Programming (OOP) Concepts
 
 The application demonstrates the four fundamental principles of Object-Oriented Programming.
 
@@ -174,38 +187,547 @@ The application demonstrates the four fundamental principles of Object-Oriented 
 | `RingGaugePanel` | Displays animated progress indicators |
 | `ExpenseTrendPanel` | Displays visual expense information |
 
-## 📸 8. Sample Application Screenshots
+---
+
+## 💻 8. Source Code Implementation
+
+This section presents selected source code implementations from Piggery Pro, demonstrating the practical application of Object-Oriented Programming and Exception Handling in Java.
+
+### 8.1 Custom Exception Handling
+
+The application implements a custom exception named `InvalidInputException` to handle invalid user inputs and application errors.
+
+**Custom Exception Class**
+
+```java
+class InvalidInputException extends Exception {
+
+    public InvalidInputException(String message) {
+        super(message);
+    }
+}
+```
+
+**Explanation:**
+
+- `extends Exception` makes this a custom checked exception.
+- The constructor accepts an error message.
+- `super(message)` passes the message to Java's Exception class.
+- The custom exception is used by the application to communicate validation errors.
+
+### 8.2 Try-Catch Implementation
+
+The application uses `try-catch` blocks to handle invalid numerical and date inputs.
+
+**Example 1: Handling Invalid Integer Input**
+
+```java
+public int parseIntStrict(String raw, String fieldLabel)
+        throws InvalidInputException {
+
+    String s = raw == null ? "" : raw.trim();
+
+    try {
+        return Integer.parseInt(s);
+
+    } catch (NumberFormatException ex) {
+        throw new InvalidInputException(
+            fieldLabel + " must be a valid whole number."
+        );
+    }
+}
+```
+
+**Explanation:**
+
+- `Integer.parseInt()` converts a String into an integer.
+- `try` attempts to perform the conversion.
+- `catch` handles a `NumberFormatException` if the input is invalid.
+- `throw` creates a custom exception with a readable error message.
+
+**Example 2: Handling Invalid Decimal Input**
+
+```java
+public double parseDoubleStrict(String raw, String fieldLabel)
+        throws InvalidInputException {
+
+    String s = raw == null ? "" : raw.trim();
+
+    try {
+        double val = Double.parseDouble(s);
+
+        if (Double.isNaN(val) || Double.isInfinite(val)) {
+            throw new InvalidInputException(
+                fieldLabel + " must be a valid number."
+            );
+        }
+
+        return val;
+
+    } catch (NumberFormatException ex) {
+        throw new InvalidInputException(
+            fieldLabel + " must be a valid number."
+        );
+    }
+}
+```
+
+**Explanation:**
+
+- `Double.parseDouble()` converts text into a decimal number.
+- The program checks whether the value is a valid finite number.
+- Invalid numerical input is handled through exception handling.
+
+**Example 3: Handling Invalid Date Input**
+
+```java
+public LocalDate parseDateStrict(String raw)
+        throws InvalidInputException {
+
+    String s = raw == null ? "" : raw.trim();
+
+    try {
+        return LocalDate.parse(s, DATE_FMT);
+
+    } catch (DateTimeParseException ex) {
+        throw new InvalidInputException(
+            "Invalid date '" + s +
+            "'. Use format MM/dd/yyyy."
+        );
+    }
+}
+```
+
+**Explanation:**
+
+- `LocalDate.parse()` converts a String into a date.
+- `DateTimeParseException` handles invalid date formats.
+- The application displays the required date format to the user.
+
+### 8.3 Exception Handling in User Authentication
+
+The login and registration processes use custom exception handling to validate account information.
+
+**Example: Login Error Handling**
+
+```java
+private void performLogin() {
+
+    txtLoginUser.setInvalid(false);
+    txtLoginPass.setInvalid(false);
+
+    try {
+        HogRaiser logged = service.login(
+            txtLoginUser.getText(),
+            new String(txtLoginPass.getPassword())
+        );
+
+        failedLoginAttempts = 0;
+        activeRaiser = logged;
+
+        enterMainApplication(
+            PAGE_DASHBOARD, true, false
+        );
+
+    } catch (InvalidInputException ex) {
+
+        failedLoginAttempts++;
+
+        txtLoginUser.setInvalid(true);
+        txtLoginPass.setInvalid(true);
+
+        authCard.triggerShake();
+
+        int remaining = Math.max(
+            0,
+            MAX_LOGIN_ATTEMPTS - failedLoginAttempts
+        );
+
+        lblLoginStatusBanner.setText(
+            ex.getMessage() +
+            (remaining > 0
+                ? " (" + remaining + " attempt(s) left)"
+                : "")
+        );
+    }
+}
+```
+
+**Explanation:**
+
+- The `try` block attempts to authenticate the user.
+- If the credentials are invalid, `InvalidInputException` is caught.
+- The login fields are marked invalid.
+- The application displays an error message.
+- Failed login attempts are counted.
+
+### 8.4 Exception Handling in Registration
+
+```java
+private void performSignup() {
+
+    txtSignupName.setInvalid(false);
+    txtSignupUser.setInvalid(false);
+    txtSignupPass.setInvalid(false);
+
+    try {
+        HogRaiser created = service.registerAccount(
+            txtSignupName.getText(),
+            txtSignupUser.getText(),
+            new String(txtSignupPass.getPassword())
+        );
+
+        activeRaiser = created;
+
+        enterMainApplication(
+            PAGE_DASHBOARD, true, true
+        );
+
+    } catch (InvalidInputException ex) {
+
+        txtSignupName.setInvalid(true);
+        txtSignupUser.setInvalid(true);
+        txtSignupPass.setInvalid(true);
+
+        authCard.triggerShake();
+
+        JOptionPane.showMessageDialog(
+            this,
+            ex.getMessage(),
+            "Registration Error",
+            JOptionPane.WARNING_MESSAGE
+        );
+    }
+}
+```
+
+**Explanation:**
+
+- The program validates the registration information.
+- Duplicate usernames and invalid account details are handled.
+- `JOptionPane` displays a warning message.
+- Invalid information is prevented from completing the registration process.
+
+### 8.5 Exception Handling in Batch Management
+
+```java
+private void saveBatch() {
+
+    txtBatchName.setInvalid(false);
+    txtPigCount.setInvalid(false);
+    txtPigPrice.setInvalid(false);
+
+    try {
+        String name = txtBatchName.getText().trim();
+        String count = txtPigCount.getText().trim();
+        String price = txtPigPrice.getText().trim();
+
+        String financer = txtFinancer.getText().trim();
+        String status = String.valueOf(
+            cmbBatchStatus.getSelectedItem()
+        );
+
+        if (editingBatch != null) {
+
+            service.updateBatch(
+                activeRaiser,
+                editingBatch,
+                name,
+                count,
+                price,
+                financer,
+                status
+            );
+
+        } else {
+
+            Batch created = service.addBatch(
+                activeRaiser,
+                name,
+                count,
+                price,
+                financer,
+                status
+            );
+        }
+
+        clearBatchForm();
+        refreshAllViews();
+
+    } catch (InvalidInputException ex) {
+
+        txtPigCount.setInvalid(true);
+        txtPigPrice.setInvalid(true);
+
+        lblBatchFormFeedback.setText(ex.getMessage());
+
+        showToast(ex.getMessage(), true);
+    }
+}
+```
+
+**Explanation:**
+
+- The application validates batch information before saving.
+- Invalid pig counts and prices are handled.
+- The catch block displays an error message instead of allowing the invalid operation to complete.
+
+### 8.6 Exception Handling in CSV File Export
+
+```java
+private void exportReportCsv() {
+
+    JFileChooser chooser = new JFileChooser();
+
+    chooser.setSelectedFile(
+        new File("piggery-pro-report.csv")
+    );
+
+    if (chooser.showSaveDialog(this)
+            == JFileChooser.APPROVE_OPTION) {
+
+        try {
+            service.exportReportCsv(
+                activeRaiser,
+                chooser.getSelectedFile()
+            );
+
+            showToast(
+                "Exported CSV report successfully",
+                false
+            );
+
+        } catch (IOException ex) {
+
+            showToast(
+                "Export failed: " + ex.getMessage(),
+                true
+            );
+        }
+    }
+}
+```
+
+**Explanation:**
+
+- `JFileChooser` allows the user to select a save location.
+- The `try` block attempts to export the report.
+- `IOException` handles file-related errors.
+- The application displays whether the export succeeded or failed.
+
+### 8.7 Exception Handling Concepts Summary
+
+| Concept | Implementation |
+|---|---|
+| `try` | Contains code that may produce an exception |
+| `catch` | Handles exceptions when they occur |
+| `throw` | Creates and throws an exception |
+| `throws` | Declares exceptions that a method may pass to its caller |
+| Custom Exception | `InvalidInputException` |
+| Built-in Exceptions | `NumberFormatException`, `DateTimeParseException`, `IOException`, `IllegalArgumentException` |
+
+---
+
+### 8.8 Object-Oriented Programming Implementation
+
+The following examples demonstrate the actual OOP structure used in Piggery Pro.
+
+#### A. Encapsulation
+
+Encapsulation protects the data of an object by using private attributes and public methods to access information.
+
+**Example: Batch Class**
+
+```java
+class Batch {
+
+    private String batchName;
+    private int pigCount;
+    private double pigPrice;
+    private double totalPigCost;
+    private String financer;
+
+    public String getBatchName() {
+        return batchName;
+    }
+
+    public int getPigCount() {
+        return pigCount;
+    }
+
+    public double getPigPrice() {
+        return pigPrice;
+    }
+
+    public double getTotalPigCost() {
+        return totalPigCost;
+    }
+
+    public String getFinancer() {
+        return financer;
+    }
+}
+```
+
+**Explanation:**
+
+- Attributes are declared `private`.
+- Other classes cannot directly access these fields.
+- Public getter methods provide controlled access to object information.
+- This helps protect the data stored in each batch.
+
+#### B. Abstraction
+
+Abstraction hides implementation details and defines common characteristics and behaviors.
+
+**Example: Person Abstract Class**
+
+```java
+abstract class Person {
+
+    private String name;
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    abstract String summaryText();
+}
+```
+
+**Explanation:**
+
+- `Person` is declared as an abstract class.
+- It contains common information shared by person-related objects.
+- The abstract `summaryText()` method requires subclasses to provide their own implementation.
+- An abstract class cannot be instantiated directly.
+
+#### C. Inheritance
+
+Inheritance allows one class to acquire the properties and methods of another class.
+
+**Example: HogRaiser Class**
+
+```java
+class HogRaiser extends Person {
+
+    private final String role;
+    private final String username;
+    private final String password;
+    private final boolean adminPrivileges;
+
+    @Override
+    String summaryText() {
+        return getName() + " • " + role;
+    }
+}
+```
+
+**Explanation:**
+
+- `HogRaiser` inherits from the abstract `Person` class.
+- It can use inherited methods such as `getName()`.
+- It contains additional properties related to user accounts and administrator privileges.
+
+#### D. Polymorphism
+
+Polymorphism allows a subclass to provide its own implementation of a method inherited from its parent class.
+
+**Example: Method Overriding**
+
+```java
+abstract class Person {
+
+    abstract String summaryText();
+}
+
+class HogRaiser extends Person {
+
+    @Override
+    String summaryText() {
+        return getName() + " • " + role;
+    }
+}
+```
+
+**Explanation:**
+
+- The `Person` class declares the abstract method `summaryText()`.
+- The `HogRaiser` class overrides that method.
+- The method provides a user-specific summary containing the person's name and role.
+- This demonstrates runtime polymorphism through method overriding when the method is invoked through a parent-class reference.
+
+### 8.9 OOP Implementation Summary
+
+| OOP Principle | Actual Class | Implementation |
+|---|---|---|
+| Encapsulation | `Batch` | Private attributes and public getter methods |
+| Abstraction | `Person` | Abstract class and abstract method |
+| Inheritance | `HogRaiser` | Extends the `Person` class |
+| Polymorphism | `HogRaiser` | Overrides `summaryText()` |
+
+### 8.10 Additional Java Programming Concepts
+
+Aside from OOP and exception handling, Piggery Pro also demonstrates:
+
+- **Java Collections:** Uses `ArrayList`, `LinkedHashMap`, and `List` to manage application records.
+- **Date and Time API:** Uses `LocalDate` and `DateTimeFormatter` to manage dates.
+- **File Handling:** Uses `FileWriter` and `PrintWriter` to export CSV reports.
+- **Input Validation:** Checks user inputs before creating or updating records.
+- **Java Swing Event Handling:** Uses `ActionListener` and other event listeners to respond to user interactions.
+- **Method Overriding:** Uses `@Override` to customize inherited and framework methods.
+
+---
+
+## 📸 9. Sample Application Screenshots
 
 The following screenshots show the actual graphical user interface of Piggery Pro.
 
-### 8.1 Login Screen
-![Login Screen](Image/login.png)
+All images are stored in the `Image` folder.
 
-### 8.2 Main Dashboard
-![Dashboard](Image/dashboard.png)
+### 9.1 Login Screen
 
-### 8.3 Pig Batch Management
+![Login Screen](OOP/Image/login.png)
+
+### 9.2 Main Dashboard
+
+![Dashboard](OOP/Image/dashboard.png)
+
+### 9.3 Pig Batch Management
+
 ![Pig Batch Management](OOP/Image/pig_batches.png)
 
-### 8.4 Feeds Inventory
+### 9.4 Feeds Inventory
+
 ![Feeds Inventory](OOP/Image/feeds_inventory.png)
 
-### 8.5 Feeds Computation
-![Feeds Computation](OOP/Image/feeds_computation.png)
+### 9.5 Feeds Computation
 
-### 8.6 Expenses Management
+![Feeds Computation](OOPImage/feeds_computation.png)
+
+### 9.6 Expenses Management
+
 ![Expenses Management](OOP/Image/expenses.png)
 
-### 8.7 Reports and Analytics
+### 9.7 Reports and Analytics
+
 ![Reports and Analytics](OOP/Image/report_chart.png)
 
-### 8.8 User Accounts
+### 9.8 User Accounts
+
 ![User Accounts](OOP/Image/user_account.png)
 
-### 8.9 Activity History
+### 9.9 Activity History
+
 ![Activity History](OOP/Image/activity_history.png)
 
-## ⚙️ 9. Instructions for Running the Program
+---
+
+## ⚙️ 10. Instructions for Running the Program
 
 ### Prerequisites
 
@@ -258,7 +780,11 @@ The application includes a predefined administrator account.
 
 Users can also register their own accounts through the registration interface.
 
-## 📁 10. Project Structure
+---
+
+## 📁 11. Project Structure
+
+The project directory is organized as follows:
 
 ```text
 OOP/
@@ -279,9 +805,11 @@ OOP/
 └── README.md
 ```
 
-**Note:** The screenshot paths use `Image/` with a capital `I`. GitHub file paths are case-sensitive, so maintain the exact folder name and image filenames.
+**Important:** The screenshot paths use `Image/` with a capital `I`, matching the folder name. GitHub file paths are case-sensitive, so maintain the exact capitalization and spelling.
 
-## ⚠️ 11. Known Limitations
+---
+
+## ⚠️ 12. Known Limitations
 
 The current implementation has the following limitations:
 
@@ -292,7 +820,9 @@ The current implementation has the following limitations:
 - Passwords are stored as plain text in the current implementation.
 - The application is designed primarily for desktop use.
 
-## 🚀 12. Future Improvements
+---
+
+## 🚀 13. Future Improvements
 
 The following enhancements may be implemented in future versions:
 
@@ -305,18 +835,22 @@ The following enhancements may be implemented in future versions:
 - Improve report generation and printing options.
 - Add more advanced farm management features.
 
-## 👨‍💻 13. Team Members and Roles
+---
+
+## 👨‍💻 14. Team Members and Roles
 
 | Team Member | Assigned Role |
 |---|---|
-| Malabanan, Richmond T. | Design Lead |
-| Marquez, Kym Azenith B. | Documentation |
-| Pagkalinawan, Kerix | Team Leader |
-| Roculan, Ebenezer Joshua P. | Leaf Programmer |
+| Malabanan, Richmond | To be assigned |
+| Marquez, Kym Azenith B. | To be assigned |
+| Pagkalinawan, Kerix | To be assigned |
+| Roculan, Ebenezer | To be assigned |
 
 *Note: Replace the role assignments with the actual responsibilities of each team member.*
 
-## 🤝 14. Project Contributors
+---
+
+## 🤝 15. Project Contributors
 
 The following members contributed to the development of Piggery Pro.
 
