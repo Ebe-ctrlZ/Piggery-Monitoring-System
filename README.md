@@ -309,10 +309,10 @@ The following enhancements may be implemented in future versions:
 
 | Team Member | Assigned Role |
 |---|---|
-| Malabanan, Richmond | To be assigned |
-| Marquez, Kym Azenith B. | To be assigned |
-| Pagkalinawan, Kerix | To be assigned |
-| Roculan, Ebenezer | To be assigned |
+| Malabanan, Richmond T. | Design Lead |
+| Marquez, Kym Azenith B. | Documentation |
+| Pagkalinawan, Kerix | Team Leader |
+| Roculan, Ebenezer Joshua P. | Leaf Programmer |
 
 *Note: Replace the role assignments with the actual responsibilities of each team member.*
 
